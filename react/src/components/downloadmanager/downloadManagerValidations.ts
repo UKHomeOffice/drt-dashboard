@@ -1,42 +1,84 @@
 import ValidationService from "../../services/ValidationService"
 import moment from "moment"
 import { FormValidations } from "../../services/ValidationService";
+import { FormError } from "../../services/ValidationService";
+import { IsoDate } from '@drt/drt-react'
 
+export const downloadManagerValidationMessages = {
+  summaryTitle: 'There is an issue with the options you have selected:',
+  startDateRequired: 'Please select a valid start date using the datepicker',
+  endDateRequired: 'Please select a valid end date using the datepicker',
+  invalidDateRange: 'Start date cannot be after end date.',
+  portsRequired: 'Please select one or more ports.',
+}
+
+export interface DownloadManagerSelection {
+  startDate: IsoDate | null
+  endDate: IsoDate | null
+  ports: string[]
+}
+
+export const isValidDownloadManagerDateRange = (startDate: string, endDate: string): boolean => {
+  const start = moment(startDate)
+  const end = moment(endDate)
+  return start.isSameOrBefore(end, 'day')
+}
+
+export const validateDownloadManagerSelection = (
+  selection: DownloadManagerSelection,
+  includeRequired: boolean,
+): FormError[] => {
+  const validationErrors: FormError[] = []
+
+  if (includeRequired && !selection.startDate) {
+    validationErrors.push({field: 'startDate', message: downloadManagerValidationMessages.startDateRequired})
+  }
+  if (includeRequired && !selection.endDate) {
+    validationErrors.push({field: 'endDate', message: downloadManagerValidationMessages.endDateRequired})
+  }
+  if (selection.startDate && selection.endDate &&
+    !isValidDownloadManagerDateRange(selection.startDate, selection.endDate)) {
+    validationErrors.push({field: 'startDate', message: downloadManagerValidationMessages.invalidDateRange})
+  }
+  if (includeRequired && selection.ports.length === 0) {
+    validationErrors.push({field: 'ports', message: downloadManagerValidationMessages.portsRequired})
+  }
+
+  return validationErrors
+}
 
 export const downloadManagerFormValidation :FormValidations = {
   startDate: [
     {
       name: 'isDate',
       validator: ValidationService.common.isDate,
-      message: 'Please select a valid start date using the datepicker',
+      message: downloadManagerValidationMessages.startDateRequired,
     },
     {
       name: 'required',
       validator: ValidationService.common.required,
-      message: 'Please select a valid start date using the datepicker',
+      message: downloadManagerValidationMessages.startDateRequired,
+    },
+    {
+      name: 'isBeforeEnd',
+      validator: (value, otherFields) => {
+        if (!otherFields?.endDate) return true;
+
+        return isValidDownloadManagerDateRange(value, otherFields.endDate);
+      },
+      message: downloadManagerValidationMessages.invalidDateRange,
     },
   ],
   endDate: [
     {
       name: 'isDate',
       validator: ValidationService.common.isDate,
-      message: 'Please select a valid end date using the datepicker',
+      message: downloadManagerValidationMessages.endDateRequired,
     },
     {
       name: 'required',
       validator: ValidationService.common.required,
-      message: 'Please select a valid end date using the datepicker',
-    },
-    {
-      name: 'isAfterStart',
-      validator: (value, otherFields) => {
-        if (!otherFields?.startDate) return false;
-
-        let start = moment(otherFields?.startDate);
-        let end = moment(value);
-        return end.isSameOrAfter(start, 'day');
-      },
-      message: 'The end date must be after the start date.',
+      message: downloadManagerValidationMessages.endDateRequired,
     },
   ],
   ports: [
@@ -45,7 +87,7 @@ export const downloadManagerFormValidation :FormValidations = {
       validator: (value) => {
         return (value.length > 0);
       },
-      message: 'Please select one or more ports',
+      message: downloadManagerValidationMessages.portsRequired,
     }
 
   ],

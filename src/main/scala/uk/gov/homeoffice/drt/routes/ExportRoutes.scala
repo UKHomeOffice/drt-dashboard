@@ -8,7 +8,13 @@ import org.apache.pekko.http.scaladsl.model.headers.ContentDispositionTypes.atta
 import org.apache.pekko.http.scaladsl.model.headers.`Content-Disposition`
 import org.apache.pekko.http.scaladsl.model.{ ContentTypes, HttpEntity }
 import org.apache.pekko.http.scaladsl.server.Directives._
-import org.apache.pekko.http.scaladsl.server.{ Route, StandardRoute }
+import org.apache.pekko.http.scaladsl.server.{
+  MalformedRequestContentRejection,
+  Rejection,
+  Route,
+  StandardRoute,
+  ValidationRejection
+}
 import org.apache.pekko.stream.Materializer
 import org.apache.pekko.stream.scaladsl.{ Flow, Sink, Source }
 import org.apache.pekko.util.ByteString
@@ -36,8 +42,21 @@ import scala.util.{ Failure, Success }
 
 object ExportRoutes {
   private val log = LoggerFactory.getLogger(getClass)
+  private val invalidExportRequestMessage = "Invalid request."
+
+  private def sanitizeExportRequestRejections(rejections: Seq[Rejection]): Seq[Rejection] =
+    rejections.map {
+      case _: ValidationRejection | _: MalformedRequestContentRejection =>
+        ValidationRejection(invalidExportRequestMessage)
+      case rejection => rejection
+    }
 
   case class ExportRequest(exportType: ExportType, ports: Seq[ExportPort], startDate: LocalDate, endDate: LocalDate)
+
+  private def isValidExportRequest(exportRequest: ExportRequest): Boolean =
+    exportRequest.ports.nonEmpty &&
+      exportRequest.ports.forall(_.port.trim.nonEmpty) &&
+      exportRequest.startDate.toISOString <= exportRequest.endDate.toISOString
 
   implicit val csvStreaming: CsvEntityStreamingSupport =
     EntityStreamingSupport.csv().withFramingRenderer(Flow[ByteString])
@@ -73,22 +92,29 @@ object ExportRoutes {
       headerValueByName("X-Forwarded-Email") { email =>
         concat(
           pathEnd(
-            post(entity(as[ExportRequest]) { exportRequest =>
-              handleExport(
-                upload,
-                exportPersistence,
-                exportCsvService,
-                email,
-                exportRequest,
-                now,
-                emailClient,
-                rootUrl,
-                teamEmail,
-                rootUrl,
-                flightsWithManifestsForPortDatesSource,
-                feedSourceOrder
-              )
-            })
+            mapRejections(sanitizeExportRequestRejections) {
+              post {
+                entity(as[ExportRequest]) { exportRequest =>
+                  if (isValidExportRequest(exportRequest))
+                    handleExport(
+                      upload,
+                      exportPersistence,
+                      exportCsvService,
+                      email,
+                      exportRequest,
+                      now,
+                      emailClient,
+                      rootUrl,
+                      teamEmail,
+                      rootUrl,
+                      flightsWithManifestsForPortDatesSource,
+                      feedSourceOrder
+                    )
+                  else
+                    reject(ValidationRejection(invalidExportRequestMessage))
+                }
+              }
+            }
           ),
           get {
             concat(

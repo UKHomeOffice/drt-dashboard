@@ -3,7 +3,10 @@ package uk.gov.homeoffice.drt.routes
 import org.apache.pekko.actor.testkit.typed.scaladsl.TestProbe
 import org.apache.pekko.actor.typed.{ ActorRef, ActorSystem }
 import org.apache.pekko.http.scaladsl.common.{ CsvEntityStreamingSupport, EntityStreamingSupport }
+import org.apache.pekko.http.scaladsl.model.{ ContentTypes, HttpEntity }
+import org.apache.pekko.http.scaladsl.model.StatusCodes.BadRequest
 import org.apache.pekko.http.scaladsl.model.headers.RawHeader
+import org.apache.pekko.http.scaladsl.server.Route
 import org.apache.pekko.http.scaladsl.testkit.ScalatestRouteTest
 import org.apache.pekko.stream.Materializer
 import org.apache.pekko.stream.scaladsl.Source
@@ -91,6 +94,95 @@ class ExportRoutesSpec extends AnyWordSpec with Matchers with ScalatestRouteTest
   implicit val testDb: AppDatabase = TestDatabase
 
   "Request heathrow arrival export" should {
+    "reject requests with an empty start or end date" in {
+      val route = ExportRoutes(
+        mockHttpClient(arrivalsResponse),
+        mockUploader,
+        mockDownloader,
+        MockExportPersistence(None),
+        nowProvider,
+        MockEmailClient(emailProbe.ref),
+        "https://test.com",
+        "team-email@zyx.com",
+        _ => Future.successful(None),
+        (_, _, _) => Source.empty,
+        _ => List.empty
+      )
+      val requests = Seq(
+        """{"exportType":"arrivals","ports":[{"port":"lhr","terminals":["t2"]}],"startDate":"","endDate":"2022-08-03"}""",
+        """{"exportType":"arrivals","ports":[{"port":"lhr","terminals":["t2"]}],"startDate":"2022-08-02","endDate":""}"""
+      )
+
+      requests.foreach { request =>
+        Post("/export", HttpEntity(ContentTypes.`application/json`, request)) ~>
+          RawHeader("X-Forwarded-Email", "someone@somewhere.com")             ~>
+          Route.seal(route)                                                   ~>
+          check {
+            status shouldBe BadRequest
+            responseAs[String] should include("Invalid request.")
+            responseAs[String] should not include "Date must be a valid ISO-8601 date"
+          }
+      }
+    }
+
+    "reject an export request when no ports are selected" in {
+      val request = ExportRoutes.ExportRequest(
+        Arrivals,
+        Seq.empty,
+        LocalDate(2022, 8, 2),
+        LocalDate(2022, 8, 3)
+      )
+
+      Post("/export", request)                                  ~>
+        RawHeader("X-Forwarded-Email", "someone@somewhere.com") ~>
+        Route.seal(ExportRoutes(
+          mockHttpClient(arrivalsResponse),
+          mockUploader,
+          mockDownloader,
+          MockExportPersistence(None),
+          nowProvider,
+          MockEmailClient(emailProbe.ref),
+          "https://test.com",
+          "team-email@zyx.com",
+          _ => Future.successful(None),
+          (_, _, _) => Source.empty,
+          _ => List.empty
+        )) ~>
+        check {
+          status shouldBe BadRequest
+          responseAs[String] should include("Invalid request.")
+        }
+    }
+
+    "reject an export request when the start date is after the end date" in {
+      val request = ExportRoutes.ExportRequest(
+        Arrivals,
+        Seq(ExportPort("lhr", Seq("t2"))),
+        LocalDate(2022, 8, 3),
+        LocalDate(2022, 8, 2)
+      )
+
+      Post("/export", request)                                  ~>
+        RawHeader("X-Forwarded-Email", "someone@somewhere.com") ~>
+        Route.seal(ExportRoutes(
+          mockHttpClient(arrivalsResponse),
+          mockUploader,
+          mockDownloader,
+          MockExportPersistence(None),
+          nowProvider,
+          MockEmailClient(emailProbe.ref),
+          "https://test.com",
+          "team-email@zyx.com",
+          _ => Future.successful(None),
+          (_, _, _) => Source.empty,
+          _ => List.empty
+        )) ~>
+        check {
+          status shouldBe BadRequest
+          responseAs[String] should include("Invalid request.")
+        }
+    }
+
     "collate all requested terminal arrivals" in {
       val exportPorts = Seq(ExportPort("lhr", Seq("t2", "t5")))
       val request = ExportRoutes.ExportRequest(Arrivals, exportPorts, LocalDate(2022, 8, 2), LocalDate(2022, 8, 3))
