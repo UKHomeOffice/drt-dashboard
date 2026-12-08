@@ -8,7 +8,7 @@ object AppDependencies {
   private val scalaTestVersion = "3.2.20"
 
   private val ciriumVersion = "v436"
-  private val drtLibVersion = "v1501"
+  private val drtLibVersion = "v1510"
 
   val compileDependencies: Seq[ModuleID] = Seq(
     "org.apache.pekko"           %% "pekko-actor-typed"         % pekkoVersion,
@@ -33,7 +33,7 @@ object AppDependencies {
     "info.folone"                %% "poi-scala"                 % "2.1.1",
     "com.typesafe.slick"         %% "slick"                     % slickVersion,
     "com.typesafe.slick"         %% "slick-hikaricp"            % slickVersion,
-    "org.postgresql"              % "postgresql"                % "42.7.14"
+    "org.postgresql"              % "postgresql"                % "42.7.15"
   )
 
   val testDependencies: Seq[ModuleID] = Seq(
