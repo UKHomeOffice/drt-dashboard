@@ -48,7 +48,7 @@ Use this script when you want to verify formatting, compilation, test execution,
 
 ## React Frontend
 
-Navigate to the `react` directory and install dependencies:
+Requires Node 22 (see `react/.nvmrc`, e.g. `nvm use`). Navigate to the `react` directory and install dependencies:
 
 ### `npm ci`
 

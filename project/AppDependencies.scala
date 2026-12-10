@@ -8,7 +8,7 @@ object AppDependencies {
   private val scalaTestVersion = "3.2.20"
 
   private val ciriumVersion = "v436"
-  private val drtLibVersion = "v1501"
+  private val drtLibVersion = "v1510"
 
   val compileDependencies: Seq[ModuleID] = Seq(
     "org.apache.pekko"           %% "pekko-actor-typed"         % pekkoVersion,
@@ -33,7 +33,7 @@ object AppDependencies {
     "info.folone"                %% "poi-scala"                 % "2.1.1",
     "com.typesafe.slick"         %% "slick"                     % slickVersion,
     "com.typesafe.slick"         %% "slick-hikaricp"            % slickVersion,
-    "org.postgresql"              % "postgresql"                % "42.7.14"
+    "org.postgresql"              % "postgresql"                % "42.7.15"
   )
 
   val testDependencies: Seq[ModuleID] = Seq(
@@ -51,8 +51,8 @@ object AppDependencies {
   // Spark 4.3.0 pulls Netty 4.2.13.Final, which predates the fix for GHSA-5pvg-856g-cp85 (fixed in 4.2.15.Final).
   // Keep the tcnative bindings and native binaries aligned with the version in Netty's BOM.
   val dependencyOverrides: Seq[ModuleID] = Seq(
-    "io.netty" % "netty-all" % "4.2.20.Final",
-    "io.netty" % "netty-tcnative-classes" % "2.0.86.Final",
+    "io.netty" % "netty-all"                       % "4.2.20.Final",
+    "io.netty" % "netty-tcnative-classes"          % "2.0.86.Final",
     "io.netty" % "netty-tcnative-boringssl-static" % "2.0.86.Final"
   )
 }
