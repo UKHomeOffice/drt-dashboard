@@ -193,6 +193,7 @@ export const DownloadManager = ({
               label="Start"
               value={dates.start}
               onChange={(newValue) => onDateChange('start', newValue)}
+              maxDate={dates.end ?? undefined}
               error={validationErrorFor('startDate')}
             />
 
@@ -202,6 +203,7 @@ export const DownloadManager = ({
               label="End"
               value={dates.end}
               onChange={(newValue) => onDateChange('end', newValue)}
+              minDate={dates.start ?? undefined}
               error={validationErrorFor('endDate')}
             />
           </Box>
