@@ -4,6 +4,8 @@ import {fireEvent, render} from '@testing-library/react'
 import {ConfigValues} from '../../model/Config'
 import {UserProfile} from '../../model/User'
 import {DownloadManager} from '../../components/downloadmanager/DownloadManager'
+import ValidationService from '../../services/ValidationService'
+import {downloadManagerFormValidation} from '../../components/downloadmanager/downloadManagerValidations'
 
 const config: ConfigValues = {
   portsByRegion: [{name: 'Central', ports: ['LHR']}],
@@ -35,63 +37,165 @@ const renderDownloadManager = (requestDownload = jest.fn()) => {
   return {requestDownload, ...queries}
 }
 
+const enterDate = (input: HTMLElement, value: string) => {
+  fireEvent.change(input, {target: {value}})
+  fireEvent.blur(input)
+}
+
+const createReportButton = (getByText: (text: string) => HTMLElement): HTMLButtonElement => {
+  const button = getByText('Create Report').closest('button')
+  if (!button) throw new Error('Create Report button was not rendered')
+  return button
+}
+
 describe('<DownloadManager />', () => {
-  it('initialises both dates to today and submits canonical ISO dates', () => {
-    const {requestDownload, getByLabelText, getByRole} = renderDownloadManager()
-    const today = moment().format('YYYY-MM-DD')
+  it('shows required-date errors and prevents submission when clicked without dates', () => {
+    const {requestDownload, getByLabelText, getByText} = renderDownloadManager()
+    const submitButton = createReportButton(getByText)
 
-    expect(getByLabelText('Start')).toHaveValue(moment().format('DD/MM/YYYY'))
-    expect(getByLabelText('End')).toHaveValue(moment().format('DD/MM/YYYY'))
+    expect(getByLabelText('Start')).toHaveValue('')
+    expect(getByLabelText('End')).toHaveValue('')
+    fireEvent.click(submitButton)
 
+    expect(getByText('Please select one or more ports.')).toBeInTheDocument()
+    expect(getByText('Please select a valid start date using the datepicker', {selector: 'li'})).toBeInTheDocument()
+    expect(getByText('Please select a valid end date using the datepicker', {selector: 'li'})).toBeInTheDocument()
+    expect(requestDownload).not.toHaveBeenCalled()
+  })
+
+  it('shows a top-level error and prevents submission when no ports are selected', () => {
+    const {requestDownload, getByLabelText, getByText} = renderDownloadManager()
+
+    enterDate(getByLabelText('Start'), '01/08/2026')
+    enterDate(getByLabelText('End'), '02/08/2026')
+    fireEvent.click(createReportButton(getByText))
+
+    expect(getByText('Please select one or more ports.')).toBeInTheDocument()
+    expect(requestDownload).not.toHaveBeenCalled()
+  })
+
+  it('allows selecting the start date first and submits a valid range', () => {
+    const {requestDownload, getByLabelText, getByText} = renderDownloadManager()
+    const startDate = moment().subtract(4, 'days')
+    const endDate = moment().subtract(3, 'days')
+
+    enterDate(getByLabelText('Start'), startDate.format('DD/MM/YYYY'))
+    enterDate(getByLabelText('End'), endDate.format('DD/MM/YYYY'))
     fireEvent.click(getByLabelText('LHR'))
-    fireEvent.click(getByRole('button', {name: 'Create Report'}))
+    fireEvent.click(getByText('Create Report'))
 
     expect(requestDownload).toHaveBeenCalledWith(
       [{port: 'LHR', terminals: ['T2']}],
       'passengers-port',
-      today,
-      today,
+      startDate.format('YYYY-MM-DD'),
+      endDate.format('YYYY-MM-DD'),
     )
   })
 
-  it('normalizes an unpadded typed date before submitting', () => {
-    const {requestDownload, getByLabelText, getByRole} = renderDownloadManager()
+  it('allows selecting the end date first', () => {
+    const {requestDownload, getByLabelText, getByText} = renderDownloadManager()
+    const startDate = moment().subtract(4, 'days')
+    const endDate = moment().subtract(3, 'days')
 
-    const start = getByLabelText('Start')
-    fireEvent.change(start, {target: {value: '1/8/2026'}})
-    fireEvent.blur(start)
+    enterDate(getByLabelText('End'), endDate.format('DD/MM/YYYY'))
+    enterDate(getByLabelText('Start'), startDate.format('DD/MM/YYYY'))
     fireEvent.click(getByLabelText('LHR'))
-    fireEvent.click(getByRole('button', {name: 'Create Report'}))
+    fireEvent.click(getByText('Create Report'))
 
     expect(requestDownload).toHaveBeenCalledWith(
       [{port: 'LHR', terminals: ['T2']}],
       'passengers-port',
-      '2026-08-01',
-      moment().format('YYYY-MM-DD'),
+      startDate.format('YYYY-MM-DD'),
+      endDate.format('YYYY-MM-DD'),
     )
   })
 
-  it('submits a cleared date as null for the connected dispatch adapter to validate', () => {
-    const {requestDownload, getByLabelText, getByRole} = renderDownloadManager()
+  it('disables start dates after the selected end date', () => {
+    const {getByLabelText, container} = renderDownloadManager()
+    const endDate = moment().subtract(2, 'days')
+    const afterEndDate = endDate.clone().add(1, 'day').format('YYYY-MM-DD')
 
-    const start = getByLabelText('Start')
-    fireEvent.change(start, {target: {value: ''}})
-    fireEvent.blur(start)
-    fireEvent.click(getByLabelText('LHR'))
-    fireEvent.click(getByRole('button', {name: 'Create Report'}))
+    enterDate(getByLabelText('End'), endDate.format('DD/MM/YYYY'))
+    const startCalendarButton = container.querySelector<HTMLButtonElement>('button[aria-label="Choose start"]')
+    if (!startCalendarButton) throw new Error('Start date calendar button was not rendered')
+    fireEvent.click(startCalendarButton)
 
-    expect(start).toHaveValue('')
-    expect(requestDownload).toHaveBeenCalledWith(
-      [{port: 'LHR', terminals: ['T2']}],
-      'passengers-port',
-      null,
-      moment().format('YYYY-MM-DD'),
+    expect(container.querySelector(`[data-date="${afterEndDate}"]`)).toBeDisabled()
+  })
+
+  it('disables end dates before the selected start date', () => {
+    const {getByLabelText, container} = renderDownloadManager()
+    const startDate = moment().subtract(2, 'days')
+    const beforeStartDate = startDate.clone().subtract(1, 'day').format('YYYY-MM-DD')
+
+    enterDate(getByLabelText('Start'), startDate.format('DD/MM/YYYY'))
+    const endCalendarButton = container.querySelector<HTMLButtonElement>('button[aria-label="Choose end"]')
+    if (!endCalendarButton) throw new Error('End date calendar button was not rendered')
+    fireEvent.click(endCalendarButton)
+
+    expect(container.querySelector(`[data-date="${beforeStartDate}"]`)).toBeDisabled()
+  })
+
+  it('leaves dates unbounded by the other field until a date is selected', () => {
+    const startPicker = renderDownloadManager()
+    const tomorrow = moment().add(1, 'day').format('YYYY-MM-DD')
+    const startCalendarButton = startPicker.container.querySelector<HTMLButtonElement>(
+      'button[aria-label="Choose start"]',
     )
+    if (!startCalendarButton) throw new Error('Start date calendar button was not rendered')
+    fireEvent.click(startCalendarButton)
+
+    expect(startPicker.container.querySelector(`[data-date="${tomorrow}"]`)).toBeEnabled()
+    startPicker.unmount()
+
+    const endPicker = renderDownloadManager()
+    const yesterday = moment().subtract(1, 'day').format('YYYY-MM-DD')
+    const endCalendarButton = endPicker.container.querySelector<HTMLButtonElement>(
+      'button[aria-label="Choose end"]',
+    )
+    if (!endCalendarButton) throw new Error('End date calendar button was not rendered')
+    fireEvent.click(endCalendarButton)
+
+    expect(endPicker.container.querySelector(`[data-date="${yesterday}"]`)).toBeEnabled()
+  })
+
+  it('rejects an end date before the selected start date', () => {
+    const {requestDownload, getByLabelText, getByText} = renderDownloadManager()
+    const startDate = moment().subtract(1, 'day')
+    const endDate = moment().subtract(2, 'days')
+
+    enterDate(getByLabelText('Start'), startDate.format('DD/MM/YYYY'))
+    enterDate(getByLabelText('End'), endDate.format('DD/MM/YYYY'))
+
+    expect(getByText(`Date must be on or after ${startDate.format('DD/MM/YYYY')}`, {selector: 'p'})).toBeInTheDocument()
+    const submitButton = createReportButton(getByText)
+
+    fireEvent.click(getByLabelText('LHR'))
+    fireEvent.click(submitButton)
+
+    expect(getByText('Please select a valid end date using the datepicker', {selector: 'li'})).toBeInTheDocument()
+    expect(requestDownload).not.toHaveBeenCalled()
+  })
+
+  it('rejects reversed dates in form validation', () => {
+    const errors = ValidationService.validateForm(downloadManagerFormValidation, {
+      startDate: '2026-08-03',
+      endDate: '2026-08-02',
+      ports: ['LHR'],
+    })
+
+    expect(errors).toContainEqual({
+      field: 'startDate',
+      message: 'Start date cannot be after end date.',
+    })
   })
 
   it('keeps daily passenger breakdown disabled for a same-day range', () => {
     const {getByLabelText} = renderDownloadManager()
+    const sameDate = moment().subtract(1, 'day').format('DD/MM/YYYY')
 
+    enterDate(getByLabelText('Start'), sameDate)
+    enterDate(getByLabelText('End'), sameDate)
     expect(getByLabelText('Daily passenger breakdown')).toBeDisabled()
   })
 })

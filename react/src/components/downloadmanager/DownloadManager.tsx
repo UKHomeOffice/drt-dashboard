@@ -12,7 +12,6 @@ import {
 } from "@mui/material"
 
 import {Button as DrtButton, DatePicker, IsoDate} from '@drt/drt-react'
-import moment from 'moment'
 import DownloadPorts from './DownloadPorts'
 import DownloadModal from './DownloadModal'
 
@@ -21,6 +20,10 @@ import {RootState} from '../../store/redux'
 import {UserProfile} from "../../model/User"
 import {ConfigValues, PortRegion} from "../../model/Config"
 import {FormError} from '../../services/ValidationService'
+import {
+  downloadManagerValidationMessages,
+  validateDownloadManagerSelection,
+} from './downloadManagerValidations'
 import {Helmet} from "react-helmet"
 import {adminPageTitleSuffix} from "../../utils/common"
 import PageContentWrapper from '../PageContentWrapper'
@@ -59,9 +62,10 @@ export const DownloadManager = ({
   const [modalOpen, setModalOpen] = React.useState<boolean>(false)
   const [selectedPorts, setSelectedPorts] = React.useState<string[]>([])
   const [dates, setDate] = React.useState<DownloadDates>({
-    start: moment().format('YYYY-MM-DD'),
-    end: moment().format('YYYY-MM-DD'),
+    start: null,
+    end: null,
   })
+  const [submitAttempted, setSubmitAttempted] = React.useState<boolean>(false)
   const [exportType, setExportType] = React.useState<string>('passengers-port')
   const [daily, setDaily] = React.useState<boolean>(false)
 
@@ -98,10 +102,10 @@ export const DownloadManager = ({
   }).filter(r => r.ports.length > 0 || isRccRegion(r.name))
 
   const onDateChange = (type: 'start' | 'end', date: IsoDate | null) => {
-    setDate({
-      ...dates,
+    setDate(currentDates => ({
+      ...currentDates,
       [type]: date
-    })
+    }))
   }
 
   const handleModalClose = () => {
@@ -128,7 +132,26 @@ export const DownloadManager = ({
     return (exportType == 'arrivals') || !dates.start || !dates.end || dates.start === dates.end
   }
 
+  const localValidationErrors = validateDownloadManagerSelection({
+    startDate: dates.start,
+    endDate: dates.end,
+    ports: selectedPorts,
+  }, submitAttempted)
+  const validationSummary = [...new Set([
+    ...errors.map(error => error.message),
+    ...localValidationErrors.map(error => error.message),
+  ])]
+  const validationErrorFor = (field: string): string | undefined =>
+    localValidationErrors.find(error => error.field === field)?.message || errorFor(field)
+
   const handleSubmit = (): void => {
+    setSubmitAttempted(true)
+    const submissionErrors = validateDownloadManagerSelection({
+      startDate: dates.start,
+      endDate: dates.end,
+      ports: selectedPorts,
+    }, true)
+    if (submissionErrors.length > 0) return
 
     const portsWithTerminals: PortTerminal[] = config.ports.filter((port) => selectedPorts.includes(port.iata)).map(port => {
       return {
@@ -151,11 +174,11 @@ export const DownloadManager = ({
     </Helmet>
     <Box>
       <h1>Download Manager</h1>
-      {errors.length > 0 &&
+      {validationSummary.length > 0 &&
           <Alert severity="error" sx={{mb: '1em'}}>
-            <AlertTitle>There is an issue with the options you have selected:</AlertTitle>
+            <AlertTitle>{downloadManagerValidationMessages.summaryTitle}</AlertTitle>
             <ul style={{margin: 0}}>
-              {errors.map(((error, index) => <li key={index}>{error.message}</li>))}
+              {validationSummary.map((message, index) => <li key={index}>{message}</li>)}
             </ul>
           </Alert>
       }
@@ -171,7 +194,7 @@ export const DownloadManager = ({
               value={dates.start}
               onChange={(newValue) => onDateChange('start', newValue)}
               maxDate={dates.end ?? undefined}
-              error={errorFor('startDate')}
+              error={validationErrorFor('startDate')}
             />
 
             <DatePicker
@@ -181,13 +204,13 @@ export const DownloadManager = ({
               value={dates.end}
               onChange={(newValue) => onDateChange('end', newValue)}
               minDate={dates.start ?? undefined}
-              error={errorFor('endDate')}
+              error={validationErrorFor('endDate')}
             />
           </Box>
         </Box>
 
         <DownloadPorts
-            error={errorFieldMapping.ports}
+            error={errorFieldMapping.ports || localValidationErrors.some(error => error.field === 'ports')}
             handlePortChange={handlePortChange}
             handleRemovePort={handleRemovePort}
             onSelectedPortsChange={setSelectedPorts}
