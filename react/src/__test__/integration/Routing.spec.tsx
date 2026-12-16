@@ -57,8 +57,8 @@ describe.skip('Dashboard routing', () => {
     });
 });
 
-describe('Not found routing - for when invalid URLS/ routes are provided', () => {
-    function createNotFoundServer() {
+describe('Dashboard route handling', () => {
+    function createRoutingServer() {
 
         const configResponse = {
             portsByRegion: [
@@ -107,7 +107,7 @@ describe('Not found routing - for when invalid URLS/ routes are provided', () =>
     };
 
     const expectRouteToShowNotFound = async (route: string) => {
-        const server = createNotFoundServer();
+        const server = createRoutingServer();
         server.listen();
 
         try {
@@ -117,6 +117,20 @@ describe('Not found routing - for when invalid URLS/ routes are provided', () =>
             server.close();
         }
     };
+
+    it('navigates from home to national pressure for an RCC user', async () => {
+        const server = createRoutingServer();
+        server.listen();
+
+        try {
+            renderWithRouter(<App/>);
+            await waitFor(() => {
+                expect(window.location.pathname).toBe('/national-pressure');
+            });
+        } finally {
+            server.close();
+        }
+    });
 
     it('shows NotFound for an unknown top-level route', async () => {
         await expectRouteToShowNotFound('/afsd');

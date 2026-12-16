@@ -30,6 +30,11 @@ module.exports = {
     return config;
   },
   jest: (config) => {
+    // CRA's Jest 27 resolver does not follow the react-router package's subpath exports.
+    config.moduleNameMapper = {
+      ...config.moduleNameMapper,
+      '^react-router/dom$': '<rootDir>/node_modules/react-router/dist/development/dom-export.js',
+    };
     config.transformIgnorePatterns = (config.transformIgnorePatterns || []).map((pattern) =>
       pattern.includes('node_modules') ? 'node_modules/(?!(export-to-csv)/)' : pattern,
     );
