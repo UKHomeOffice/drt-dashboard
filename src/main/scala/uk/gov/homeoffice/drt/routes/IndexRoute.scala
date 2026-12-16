@@ -20,18 +20,11 @@ case class IndexRoute(urls: Urls, indexResource: Route) {
       pathPrefix("images") {
         getFromResourceDirectory("frontend/images")
       },
-      pathPrefix("") {
-        concat(
-          pathEnd {
-            respondWithHeaders(Seq(
-              RawHeader("Cache-Control", "no-cache, no-store, must-revalidate"),
-              RawHeader("Pragma", "no-cache"),
-              RawHeader("Expires", "0")
-            ))(indexRouteDirectives)
-          }
-        )
-      },
-      indexRouteDirectives
+      respondWithHeaders(Seq(
+        RawHeader("Cache-Control", "no-cache, no-store, must-revalidate"),
+        RawHeader("Pragma", "no-cache"),
+        RawHeader("Expires", "0")
+      ))(indexRouteDirectives)
     )
 
   def indexRouteDirectives: Route = {
