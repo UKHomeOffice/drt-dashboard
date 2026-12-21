@@ -57,4 +57,13 @@ class IndexRouteSpec extends Specification with Specs2RouteTest {
         isTempRedirected && isLhrLogoutUrl
       }
   }
+
+  "index.html should never be cached, including for client-side routes" >> {
+    Seq("/", "/national-pressure").map { path =>
+      Get(path) ~> indexRoute.route ~> check {
+        (responseAs[String] shouldEqual "the app") and
+          (header("Cache-Control").map(_.value) shouldEqual Some("no-cache, no-store, must-revalidate"))
+      }
+    }.reduce(_ and _)
+  }
 }
