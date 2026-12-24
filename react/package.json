@@ -41,7 +41,7 @@
     "chart.js": "^4.4.1",
     "chartjs-adapter-moment": "^1.0.1",
     "date-fns": "^2.29.1",
-    "@drt/drt-react": "github:UKHomeOffice/drt-react#v2.16.0",
+    "@drt/drt-react": "github:UKHomeOffice/drt-react#v2.17.0",
     "eslint": "^8.57.0",
     "export-to-csv": "^1.2.4",
     "formik": "^2.4.5",
@@ -70,7 +70,13 @@
   "overrides": {
     "react": "18.2.0",
     "react-dom": "18.2.0",
+    "sockjs": {
+      "websocket-driver": "0.8.3"
+    },
     "typescript": "^5.5.4"
+  },
+  "resolutions": {
+    "sockjs/websocket-driver": "0.8.3"
   },
   "eslintConfig": {
     "extends": "react-app"
@@ -150,6 +156,5 @@
       "react-markdown": "<rootDir>/node_modules/react-markdown/react-markdown.min.js",
       "^axios$": "axios/dist/node/axios.cjs"
     }
-  },
-  "packageManager": "yarn@4.4.1"
+  }
 }
