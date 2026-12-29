@@ -4,14 +4,10 @@ import {
   Alert,
   AlertTitle,
   Box,
-  FormControl,
-  FormControlLabel,
-  Radio,
-  RadioGroup,
   SelectChangeEvent,
 } from "@mui/material"
 
-import {Button as DrtButton, DatePicker, IsoDate} from '@drt/drt-react'
+import {Button as DrtButton, Checkboxes, DatePicker, IsoDate, Radios} from '@drt/drt-react'
 import DownloadPorts from './DownloadPorts'
 import DownloadModal from './DownloadModal'
 
@@ -27,7 +23,6 @@ import {
 import {Helmet} from "react-helmet"
 import {adminPageTitleSuffix} from "../../utils/common"
 import PageContentWrapper from '../PageContentWrapper'
-import {Checkboxes} from '@drt/drt-react'
 
 interface DownloadDates {
   start: IsoDate | null
@@ -111,10 +106,6 @@ export const DownloadManager = ({
   const handleModalClose = () => {
     clearInterval(interval.current)
     setModalOpen(false)
-  }
-
-  const handleExportTypeChange = (event: React.ChangeEvent<HTMLInputElement>, exportType: string) => {
-    setExportType(exportType)
   }
 
   const handlePortChange = (event: SelectChangeEvent<typeof selectedPorts>) => {
@@ -218,21 +209,20 @@ export const DownloadManager = ({
             selectedPorts={selectedPorts}
         />
 
-        <h3>Passenger totals breakdown</h3>
-        <Box sx={{padding: '1em', backgroundColor: '#fff'}}>
-          <FormControl sx={{width: '100%', paddingBottom: '1em'}}>
-            <RadioGroup
-                aria-labelledby="demo-radio-buttons-group-label"
-                defaultValue="female"
-                name="radio-buttons-group"
-                onChange={handleExportTypeChange}
-                value={exportType}
-            >
-              <FormControlLabel value="passengers-port" control={<Radio/>} label="By port"/>
-              <FormControlLabel value="passengers-terminal" control={<Radio/>} label="By terminal"/>
-              <FormControlLabel value="arrivals" control={<Radio/>} label="By flight"/>
-            </RadioGroup>
-          </FormControl>
+        <Box sx={{marginTop: '1em', padding: '1em', backgroundColor: '#fff'}}>
+          <Radios
+              name="passenger-totals-breakdown"
+              label="Passenger totals breakdown"
+              legendSize="s"
+              value={exportType}
+              onChange={setExportType}
+              options={[
+                {value: 'passengers-port', label: 'By port'},
+                {value: 'passengers-terminal', label: 'By terminal'},
+                {value: 'arrivals', label: 'By flight'},
+              ]}
+              small
+          />
           <Checkboxes
               name="passenger-breakdown-frequency"
               idPrefix="passenger-breakdown-frequency"

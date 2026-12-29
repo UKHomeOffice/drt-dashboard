@@ -1,6 +1,7 @@
 import * as React from 'react'
 import moment from 'moment'
-import {fireEvent, render} from '@testing-library/react'
+import {fireEvent, render, within} from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import {ConfigValues} from '../../model/Config'
 import {UserProfile} from '../../model/User'
 import {DownloadManager} from '../../components/downloadmanager/DownloadManager'
@@ -197,6 +198,45 @@ describe('<DownloadManager />', () => {
     enterDate(getByLabelText('Start'), sameDate)
     enterDate(getByLabelText('End'), sameDate)
     expect(getByLabelText('Daily passenger breakdown')).toBeDisabled()
+  })
+
+  it('lets keyboard users select a breakdown and submits flight exports without the daily option', async () => {
+    const keyboardUser = userEvent.setup()
+    const {requestDownload, getByLabelText, getByRole} = renderDownloadManager()
+    const startDate = moment().subtract(4, 'days')
+    const endDate = moment().subtract(3, 'days')
+    const breakdown = within(getByRole('group', {name: 'Passenger totals breakdown'}))
+    const byPort = breakdown.getByRole('radio', {name: 'By port'})
+    const byTerminal = breakdown.getByRole('radio', {name: 'By terminal'})
+    const byFlight = breakdown.getByRole('radio', {name: 'By flight'})
+    const daily = getByRole('checkbox', {name: 'Daily passenger breakdown'})
+
+    enterDate(getByLabelText('Start'), startDate.format('DD/MM/YYYY'))
+    enterDate(getByLabelText('End'), endDate.format('DD/MM/YYYY'))
+    await keyboardUser.click(daily)
+    await keyboardUser.click(getByLabelText('Central'))
+    await keyboardUser.tab()
+    await keyboardUser.tab()
+
+    expect(byPort).toHaveFocus()
+    expect(byPort).toBeChecked()
+    await keyboardUser.keyboard('{ArrowDown}')
+    expect(byTerminal).toHaveFocus()
+    expect(byTerminal).toBeChecked()
+    expect(daily).toBeEnabled()
+    await keyboardUser.keyboard('{ArrowDown}')
+    expect(byFlight).toHaveFocus()
+    expect(byFlight).toBeChecked()
+    expect(daily).toBeDisabled()
+
+    await keyboardUser.tab()
+    await keyboardUser.keyboard('{Enter}')
+    expect(requestDownload).toHaveBeenCalledWith(
+      [{port: 'LHR', terminals: ['T2']}],
+      'arrivals',
+      startDate.format('YYYY-MM-DD'),
+      endDate.format('YYYY-MM-DD'),
+    )
   })
 })
 
