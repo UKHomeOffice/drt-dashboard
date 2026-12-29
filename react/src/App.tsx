@@ -8,7 +8,6 @@ import {Route, Routes, useNavigate, useParams} from "react-router-dom"
 import Loading from "./components/Loading"
 import {useConfig} from "./store/config"
 import {Container} from "@mui/material"
-import {styled} from "@mui/material/styles"
 import {RegionPage} from "./components/RegionPage"
 import axios from "axios"
 import ApiClient from "./services/ApiClient"
@@ -34,23 +33,32 @@ import {AirportNameIndex, getAirportByCode} from './airports';
 import BorderCrossingImport from "./components/BorderCrossingImport";
 import NotFoundPage from "./components/NotFoundPage";
 
-const StyledContainer = styled(Container)(() => ({
+const mainContentId = 'main-content';
+const mainContentStyles = {
   textAlign: 'left',
   minHeight: 500,
   display: 'inline-block',
-  maxWidth: 'none !important',
   paddingTop: '16px',
   paddingBottom: '16px',
   flexGrow: 1,
-}));
+};
+
+const focusMainContent = () => {
+  const mainContent = document.getElementById(mainContentId);
+  if (mainContent) {
+    const headerHeight = document.querySelector('#content > header')?.getBoundingClientRect().height ?? 0;
+    mainContent.style.scrollMarginTop = `${headerHeight}px`;
+    mainContent.focus({preventScroll: true});
+  }
+};
 
 export const App = () => {
   const {user} = useUser()
   const {config} = useConfig()
   const navigate = useNavigate();
   const logoutLink = () => window.location.href = `/oauth2/sign_out?redirect=${window.location.origin}`;
-  const isSignedIn = user.kind === "SignedInUser";
   const hasConfig = config.kind !== 'PendingConfig';
+  const dashboardReady = user.kind === "SignedInUser" && config.kind === "LoadedConfig";
 
   const availablePorts = hasConfig ? config.values.ports.map(port => port.iata) : [];
   availablePorts.map((portCode) => getAirportByCode(portCode));
@@ -110,30 +118,44 @@ export const App = () => {
     );
   };
 
-  const roles = isSignedIn && user.profile?.roles;
-
-  return (user.kind === "SignedInUser" && config.kind === "LoadedConfig") ?
+  return (
     <div id="root">
       <div id="content">
-        <EnvironmentBanner />
-        <Header
-          routingFunction={routingFunction}
-          logoutLink={logoutLink}
-          userRoles={roles as string[]}
-          adminMenuItems={adminMenuItems}
-          rightMenuItems={[]}
-          leftMenuItems={[]}
-          maxWidth='none'
-          initialSelectedPortMenuItem={''}
-          portMenuItems={portMenuItems}/>
-        <StyledContainer>
+        <a
+          className="skip-link"
+          href={`#${mainContentId}`}
+          onClick={focusMainContent}
+        >
+          Skip to main content
+        </a>
+        {dashboardReady && <>
+          <EnvironmentBanner />
+          <Header
+            routingFunction={routingFunction}
+            logoutLink={logoutLink}
+            userRoles={user.profile.roles}
+            adminMenuItems={adminMenuItems}
+            rightMenuItems={[]}
+            leftMenuItems={[]}
+            maxWidth='none'
+            initialSelectedPortMenuItem={''}
+            portMenuItems={portMenuItems}/>
+        </>}
+        <Container
+          component="main"
+          id={mainContentId}
+          tabIndex={-1}
+          maxWidth={false}
+          disableGutters={!dashboardReady}
+          sx={dashboardReady ? mainContentStyles : undefined}
+        >
           <SnackbarProvider
             anchorOrigin={{
               vertical: 'top',
               horizontal: 'center'
             }}
           />
-          <Routes>
+          {dashboardReady ? <Routes>
             <Route path={"/"} element={<Home config={config.values} user={user.profile}/>}/>
             <Route path={"/accessibility/:scrollSection"} element={<AccessibilityStatementWrapper/>}/>
             <Route path={"/access-requests"} element={<AccessRequests/>}/>
@@ -164,16 +186,17 @@ export const App = () => {
             <Route path={"/user-feedback"} element={<FeedbackList/>}/>
             <Route path={"/users"} element={<UsersList/>}/>
             <Route path={"*"} element={<NotFoundPage/>}/>
-          </Routes>
-        </StyledContainer>
+          </Routes> : <Loading/>}
+        </Container>
       </div>
-      <footer id="footer" role="contentinfo">
+      {dashboardReady && <footer id="footer" role="contentinfo">
         <BottomBar
           email="drtpoiseteam@homeoffice.gov.uk"
           onClickAccessibilityStatement={() => onClickAccessibilityStatement()}
           accessibilityStatementUrl={'/accessibility/statement'}
           feedbackUrl={`${window.location.origin}/feedback/banner/${getRandomAB()}`}
         />
-      </footer>
-    </div> : <Loading/>
+      </footer>}
+    </div>
+  );
 }

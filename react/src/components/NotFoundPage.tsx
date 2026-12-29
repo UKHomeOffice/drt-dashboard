@@ -6,11 +6,7 @@ const NotFoundPage = () => (
     <Helmet>
       <title>Page not found - Dynamic Response Tool - Border Force</title>
     </Helmet>
-    <main
-      className="govuk-main-wrapper govuk-main-wrapper--l"
-      id="main-content"
-      role="main"
-    >
+    <div className="govuk-main-wrapper govuk-main-wrapper--l">
       <div className="govuk-grid-row">
         <div className="govuk-grid-column-two-thirds">
           <h1 className="govuk-heading-l">Page not found</h1>
@@ -32,7 +28,7 @@ const NotFoundPage = () => (
           </p>
         </div>
       </div>
-    </main>
+    </div>
   </div>
 );
 
