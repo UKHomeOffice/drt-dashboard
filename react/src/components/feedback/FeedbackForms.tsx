@@ -1,23 +1,11 @@
 import React from 'react';
 import {Field, Form, Formik} from 'formik';
-import {
-  Checkbox,
-  FormControl,
-  FormControlLabel,
-  FormLabel,
-  Radio,
-  RadioGroup,
-  Stack,
-  TextField,
-  Typography
-} from '@mui/material';
-import Grid from "@mui/material/Grid";
+import {Box, Stack, TextField} from '@mui/material';
 import Link from "@mui/material/Link";
 import axios, {AxiosResponse} from "axios";
 import {useParams} from "react-router-dom";
 import ApiClient from "../../services/ApiClient";
-import {drtTheme} from '@drt/drt-react';
-import {Button as DrtButton} from '@drt/drt-react';
+import {Button as DrtButton, Checkboxes, Radios} from '@drt/drt-react';
 import {customerPageTitleSuffix} from "../../utils/common";
 import {Helmet} from "react-helmet";
 import NotFoundPage from "../NotFoundPage";
@@ -31,6 +19,28 @@ interface FeedbackData {
   question_4: string;
   question_5: string;
 }
+
+const requiredMarker = <span aria-hidden="true" style={{color: '#DB0F24'}}> *</span>;
+
+const FeedbackTextarea = ({name, label, hint}: {name: string; label: string; hint: string}) => {
+  const id = `feedback-${name}`;
+  return (
+    <div className="govuk-form-group">
+      <label className="govuk-label govuk-label--m" htmlFor={id}>{label}</label>
+      <div className="govuk-hint" id={`${id}-hint`}>{hint}</div>
+      <Field
+        as={TextField}
+        id={id}
+        name={name}
+        multiline
+        rows={3}
+        fullWidth
+        sx={{maxWidth: '25rem'}}
+        inputProps={{'aria-describedby': `${id}-hint`}}
+      />
+    </div>
+  );
+};
 
 export function FeedbackForms() {
 
@@ -51,7 +61,6 @@ export function FeedbackForms() {
   const [question2, setQuestion2] = React.useState('');
   const [question3, setQuestion3] = React.useState('');
   const [question4, setQuestion4] = React.useState('');
-  const [question5, setQuestion5] = React.useState('');
   const [errorText, setErrorText] = React.useState('');
   const [negativeQuality, setNegativeQuality] = React.useState(false);
   const [isConfirmed, setIsConfirmed] = React.useState(false);
@@ -62,24 +71,30 @@ export function FeedbackForms() {
   };
 
   const confirmationStep = (
-    <Stack spacing={2} sx={{ width: '67%' }}>
-      <Typography variant="h5" sx={{ fontWeight: 'bold', color: '#111224'}}>
-        Please Note:
-      </Typography>
-      <Typography sx={{ color: '#111224'}}>
-        As you're logged into DRT, the feedback you provide will be attributed to your Home Office email address.
-        This means the DRT team will know that it's your response. However, your feedback will not be shared wider,
-        and no one in your line management chain will know what you said.
-      </Typography>
-      <FormControlLabel
-        control={
-          <Checkbox
-            checked={isConfirmed}
-            onChange={(e) => setIsConfirmed(e.target.checked)}
-          />
-        }
-        label="I confirm I am aware my feedback submission will not be anonymous to the DRT team"
-      />
+    <div>
+      <Box
+        role="group"
+        aria-labelledby="feedback-note-heading"
+        aria-describedby="feedback-note"
+        sx={{mb: 2}}
+      >
+        <Box component="h2" id="feedback-note-heading" sx={{fontSize: 'inherit', mt: 0, mb: 1}}>Please Note:</Box>
+        <Box component="p" id="feedback-note" sx={{mt: 0}}>
+          As you're logged into DRT, the feedback you provide will be attributed to your Home Office email address.
+          This means the DRT team will know that it's your response. However, your feedback will not be shared wider,
+          and no one in your line management chain will know what you said.
+        </Box>
+        <Checkboxes
+          name="feedback-confirmation"
+          options={[{
+            value: 'confirmed',
+            label: 'I confirm I am aware my feedback submission will not be anonymous to the DRT team',
+          }]}
+          value={isConfirmed ? ['confirmed'] : []}
+          onChange={values => setIsConfirmed(values.includes('confirmed'))}
+          small
+        />
+      </Box>
       <DrtButton
         className="feedback-action-button"
         variant="primary"
@@ -88,7 +103,7 @@ export function FeedbackForms() {
       >
         Confirm and continue
       </DrtButton>
-    </Stack>
+    </div>
   );
 
   const questionOneForm = (
@@ -112,47 +127,34 @@ export function FeedbackForms() {
         }
       }}
     >
-      {({handleChange, values}) => (
+      {({setFieldValue, values}) => (
         <Form>
-          <Typography>{"Question 1 of 5"}</Typography>
-          <FormControl component="fieldset">
-            <FormLabel component="legend">
-              <Typography variant="h5" sx={{fontWeight: 'bold', color: '#111224'}}>
-                How would you describe your role?
-                <div style={{display: 'inline-block', "color": "#DB0F24"}}>*</div>
-              </Typography>
-            </FormLabel>
-            <Typography sx={{"color": "#DB0F24", fontWeight: 'bold'}}>
-              {error ? "Please select your role at Border force" : ""}
-            </Typography>
-            <Stack sx={{
-              ...(error && {
-                borderLeft: '4px solid red',
-                pl: 1,
-                ml: -1
-              })
-            }}>
-              <Field sx={{marginLeft: "5px"}} as={RadioGroup} name="question1" value={values.question1}
-                     onChange={handleChange}>
-                <FormControlLabel value="National manager" control={<Radio/>} label="National manager"/>
-                <FormControlLabel value="Regional manager" control={<Radio/>} label="Regional manager"/>
-                <FormControlLabel value="Operational - front line" control={<Radio/>}
-                                  label="Operational - front line (eg Watch house and duty managers)"/>
-                <FormControlLabel value="Operational - Back line" control={<Radio/>}
-                                  label="Operational - Back line (eg Support, Planning, Rostering, Performance)"/>
-                <FormControlLabel value="other" control={<Radio/>} label="Other"/>
-                {values.question1 === 'other' && (
-                  <Field as={TextField}
-                         name="text"
-                         value={values.text}
-                         onChange={handleChange}
-                  />
-                )}
-              </Field>
-            </Stack>
-            <br/>
-            <DrtButton className="feedback-action-button" type="submit" variant="primary">Continue</DrtButton>
-          </FormControl>
+          <p>Question 1 of 5</p>
+          <Radios
+            name="question1"
+            label={<>How would you describe your role?{requiredMarker}</>}
+            legendSize="m"
+            error={error ? 'Please select your role at Border force' : undefined}
+            value={values.question1 ?? ''}
+            onChange={value => setFieldValue('question1', value)}
+            options={[
+              {value: 'National manager', label: 'National manager'},
+              {value: 'Regional manager', label: 'Regional manager'},
+              {value: 'Operational - front line', label: 'Operational - front line (eg Watch house and duty managers)'},
+              {value: 'Operational - Back line', label: 'Operational - Back line (eg Support, Planning, Rostering, Performance)'},
+              {
+                value: 'other',
+                label: 'Other',
+                conditional: values.question1 === 'other' ? (
+                  <>
+                    <label className="govuk-label" htmlFor="feedback-other-role">Describe your role</label>
+                    <Field as={TextField} id="feedback-other-role" name="text"/>
+                  </>
+                ) : undefined,
+              },
+            ]}
+          />
+          <DrtButton className="feedback-action-button" type="submit" variant="primary">Continue</DrtButton>
         </Form>
       )}
     </Formik>
@@ -176,40 +178,19 @@ export function FeedbackForms() {
         }
       }}
     >
-      {({handleChange, values}) => (
+      {({setFieldValue, values}) => (
         <Form>
-          <Typography>{"Question 2 of 5"}</Typography>
-          <FormControl component="fieldset">
-            <FormLabel component="legend">
-              <Typography variant="h5" sx={{fontWeight: 'bold', color: '#111224'}}>
-                Overall, what did you think of the quality of DRT ? :
-                <div style={{display: 'inline-block', "color": "#DB0F24"}}>*</div>
-              </Typography>
-            </FormLabel>
-            <Typography sx={{"color": "#DB0F24", fontWeight: 'bold'}}>
-              {error ? "Please select an option" : ""}
-            </Typography>
-            <Stack sx={{
-              ...(error && {
-                borderLeft: '4px solid red',
-                pl: 1,
-                ml: -1
-              })
-            }}>
-              <Field sx={{marginLeft: "5px"}} as={RadioGroup} name="question2" value={values.question2}
-                     onChange={handleChange}>
-                <FormControlLabel value="Very good" control={<Radio/>} label="Very good"/>
-                <FormControlLabel value="Good" control={<Radio/>} label="Good"/>
-                <FormControlLabel value="Average" control={<Radio/>}
-                                  label="Average"/>
-                <FormControlLabel value="Bad" control={<Radio/>}
-                                  label="Bad"/>
-                <FormControlLabel value="Very bad" control={<Radio/>} label="Very bad"/>
-              </Field>
-            </Stack>
-            <br/>
-            <DrtButton className="feedback-action-button" type="submit" variant="primary">Continue</DrtButton>
-          </FormControl>
+          <p>Question 2 of 5</p>
+          <Radios
+            name="question2"
+            label={<>Overall, what did you think of the quality of DRT?{requiredMarker}</>}
+            legendSize="m"
+            error={error ? 'Please select an option' : undefined}
+            value={values.question2 ?? ''}
+            onChange={value => setFieldValue('question2', value)}
+            options={['Very good', 'Good', 'Average', 'Bad', 'Very bad'].map(value => ({value, label: value}))}
+          />
+          <DrtButton className="feedback-action-button" type="submit" variant="primary">Continue</DrtButton>
         </Form>
       )}
     </Formik>
@@ -231,43 +212,18 @@ export function FeedbackForms() {
 
       }}
     >
-      {({handleChange, values}) => (
-        <Form>
-          <Typography>{"Question 3 of 5"}</Typography>
-          <FormControl component="fieldset">
-            <FormLabel component="legend">
-              <Typography variant="h5" sx={{fontWeight: 'bold', color: '#111224'}}>
-                What did you like about DRT? (optional) :
-              </Typography>
-            </FormLabel>
-            <Typography>If possible, please give examples</Typography>
-            <Field
-              sx={{marginLeft: "5px"}}
-              as={TextField}
-              name="question3"
-              multiline
-              rows={3}
-              value={values.question3}
-              onChange={handleChange}
-              variant="outlined"
-              fullWidth
-              style={{height: '100px', width: '400px'}}
-            />
-            <br/>
-            <Grid container>
-              <Grid xs={3}>
-                <DrtButton className="feedback-action-button" type="submit" variant="primary">Continue</DrtButton>
-              </Grid>
-              <Grid xs={9}>
-                <div style={{padding: '10px 30px'}}>
-                  <Link href="#"
-                        onClick={() => handleEvent(4)}>Skip</Link>
-                </div>
-              </Grid>
-            </Grid>
-          </FormControl>
-        </Form>
-      )}
+      <Form>
+        <p>Question 3 of 5</p>
+        <FeedbackTextarea
+          name="question3"
+          label="What did you like about DRT? (optional)"
+          hint="If possible, please give examples"
+        />
+        <Stack direction="row" spacing={2} alignItems="baseline">
+          <DrtButton className="feedback-action-button" type="submit" variant="primary">Continue</DrtButton>
+          <Link href="#" onClick={() => handleEvent(4)}>Skip</Link>
+        </Stack>
+      </Form>
     </Formik>
   )
 
@@ -285,54 +241,28 @@ export function FeedbackForms() {
         setError(false);
       }}
     >
-      {({handleChange, values}) => (
-        <Form>
-          <Typography>Question {negativeQuality ? "3 of 4" : "4 of 5"} </Typography>
-          <FormControl component="fieldset">
-            <FormLabel component="legend">
-              <Typography variant="h5" sx={{fontWeight: 'bold', color: '#111224'}}>
-                What did you think could be improved in DRT? (optional)
-              </Typography>
-            </FormLabel>
-            <Typography>If possible, please give examples and provide suggestions</Typography>
-            <Field
-              sx={{marginLeft: "5px"}}
-              as={TextField}
-              name="question4"
-              multiline
-              rows={3}
-              value={values.question4}
-              onChange={handleChange}
-              variant="outlined"
-              fullWidth
-              style={{height: '100px', width: '400px'}}
-            />
-            <br/>
-            <Grid container>
-              <Grid xs={3}>
-                <DrtButton className="feedback-action-button" type="submit" variant="primary">Continue</DrtButton>
-              </Grid>
-              <Grid xs={9}>
-                <div style={{padding: '10px 15px'}}>
-                  <Link href="#"
-                        onClick={() => handleEvent(5)}>Skip</Link>
-                </div>
-              </Grid>
-            </Grid>
-          </FormControl>
-        </Form>
-      )}
+      <Form>
+        <p>Question {negativeQuality ? "3 of 4" : "4 of 5"}</p>
+        <FeedbackTextarea
+          name="question4"
+          label="What did you think could be improved in DRT? (optional)"
+          hint="If possible, please give examples and provide suggestions"
+        />
+        <Stack direction="row" spacing={2} alignItems="baseline">
+          <DrtButton className="feedback-action-button" type="submit" variant="primary">Continue</DrtButton>
+          <Link href="#" onClick={() => handleEvent(5)}>Skip</Link>
+        </Stack>
+      </Form>
     </Formik>
   )
 
   const questionFiveForm = (
     <Formik
-      initialValues={{question5: '', text: ''}}
+      initialValues={{question5: ''}}
       onSubmit={(values) => {
         if (values.question5 === '' || values.question5 === undefined) {
           setError(true);
         } else {
-          setQuestion5(values.question5)
           setError(false);
 
           const feedbackData: FeedbackData = {
@@ -342,7 +272,7 @@ export function FeedbackForms() {
             question_2: question2,
             question_3: question3,
             question_4: question4,
-            question_5: question5,
+            question_5: values.question5,
           }
           const handleResponse = (response: AxiosResponse) => {
             if (response.status === 200) {
@@ -363,44 +293,27 @@ export function FeedbackForms() {
               setErrorText('There was a problem saving the feedback data. Please try again later.');
               console.error(error);
             });
-
-          console.log(feedbackData)
         }
       }}
     >
-      {({handleChange, values}) => (
+      {({setFieldValue, values}) => (
         <Form>
-          <Typography>Question {negativeQuality ? "4 of 4" : "5 of 5"} </Typography>
-          <FormControl component="fieldset">
-            <FormLabel component="legend">
-              <Typography variant="h5" sx={{color: '#111224'}}>
-                Would you be interested in participating in a workshop? (takes 30 minutes) <div
-                style={{display: 'inline-block', "color": "#DB0F24"}}>*</div>
-              </Typography>
-            </FormLabel>
-            <Typography><p>This will help us improve DRT for you and your colleagues.</p></Typography>
-            <Typography sx={{color: '#DB0F24', fontWeight: 'bold'}}>
-              {error ? "Please select if you would be interested in participating in a workshop" : ""}
-            </Typography>
-            <Stack sx={{
-              ...(error && {
-                borderLeft: '4px solid red',
-                pl: 1,
-                ml: -1
-              })
-            }}>
-              <Field sx={{marginLeft: "5px"}} as={RadioGroup} name="question5" value={values.question5}
-                     onChange={handleChange}>
-                <FormControlLabel value="Yes" control={<Radio/>} label="Yes"/>
-                <FormControlLabel value="No" control={<Radio/>} label="No"/>
-              </Field>
-            </Stack>
-            <br/>
-            <DrtButton className="feedback-action-button" type="submit" variant="primary">Submit feedback</DrtButton>
-          </FormControl>
-          <Typography sx={{fontWeight: 'bold', color: '#DB0F24'}}>
-            {errorText ? "Error while sending feedback . Please try again in sometime" : ""}
-          </Typography>
+          <p>Question {negativeQuality ? "4 of 4" : "5 of 5"}</p>
+          <Radios
+            name="question5"
+            label={<>Would you be interested in participating in a workshop? (takes 30 minutes){requiredMarker}</>}
+            legendSize="m"
+            hint="This will help us improve DRT for you and your colleagues."
+            error={error ? 'Please select if you would be interested in participating in a workshop' : undefined}
+            value={values.question5 ?? ''}
+            onChange={value => setFieldValue('question5', value)}
+            options={[
+              {value: 'Yes', label: 'Yes'},
+              {value: 'No', label: 'No'},
+            ]}
+          />
+          <DrtButton className="feedback-action-button" type="submit" variant="primary">Submit feedback</DrtButton>
+          {errorText && <p className="govuk-error-message" role="alert">{errorText}</p>}
         </Form>
       )}
     </Formik>
@@ -411,19 +324,13 @@ export function FeedbackForms() {
   }
 
   const closeFeedback = (
-    <Stack>
-      <Typography variant="h5" sx={{float: "centre", fontWeight: 'bold', color: '#111224'}}>
-        Thank you for your feedback.
-      </Typography>
-      <br/>
+    <div>
+      <h2 className="govuk-label govuk-label--m">Thank you for your feedback.</h2>
       {normalisedFeedbackType === 'email' ?
-        <Typography variant="h5" sx={{float: "centre", fontWeight: 'bold', color: '#111224'}}>
-          You may now close this window.
-        </Typography> :
+        <p>You may now close this window.</p> :
         <DrtButton className="feedback-action-button" variant="primary" onClick={() => window.close()}>Exit Feedback</DrtButton>
       }
-
-    </Stack>
+    </div>
   )
 
   const displayQuestion = () => {
@@ -447,10 +354,17 @@ export function FeedbackForms() {
     <Helmet>
       <title>Feedback {customerPageTitleSuffix}</title>
     </Helmet>
-    <Stack>
-      <Typography variant="h2" sx={{color: drtTheme.palette.primary.main, padding: "10px 0px", width: "67%"}}>
-        {currentQuestion === 0 ? "Providing feedback on Dynamic response tool (DRT)" : "DRT Feedback"}
-      </Typography>
+    <Stack sx={{
+      maxWidth: '42rem',
+      fontFamily: 'Roboto, Arial, sans-serif',
+      fontSize: '1.1875rem',
+      lineHeight: 25 / 19,
+      color: 'var(--govuk-text-colour, #0b0c0c)',
+      '& .MuiInputBase-root': {font: 'inherit'},
+    }}>
+      <Box component="h1" sx={{mt: 1, mb: 2, fontSize: {xs: '1.5rem', sm: '2.25rem'}, lineHeight: 1.15}}>
+        {currentQuestion === 0 ? "Providing feedback on Dynamic Response Tool (DRT)" : "DRT Feedback"}
+      </Box>
       {currentQuestion === 0 ? confirmationStep : displayQuestion()}
     </Stack>
   </>
