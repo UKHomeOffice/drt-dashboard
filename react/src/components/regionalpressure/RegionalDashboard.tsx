@@ -63,6 +63,9 @@ export const RegionalDashboard = ({ config, forecastHourlyPaxByPort, historicHou
       <Box sx={{ backgroundColor: '#E6E9F1', p: 2 }}>
         <Grid container spacing={2} justifyItems={'stretch'} alignContent={'center'}>
           <Grid>
+            <h1 style={{ textTransform: 'capitalize', fontSize: '1.5em', marginBlock: '0.83em' }}>{ title }</h1>
+          </Grid>
+          <Grid sx={{order: -1}}>
             <IconButton
                 component={Link}
                 to="/national-pressure"
@@ -82,9 +85,6 @@ export const RegionalDashboard = ({ config, forecastHourlyPaxByPort, historicHou
                 }}>
               <ArrowBack />
             </IconButton>
-          </Grid>
-          <Grid>
-            <h2 style={{ textTransform: 'capitalize' }}>{ title }</h2>
           </Grid>
         </Grid>
         <Grid>

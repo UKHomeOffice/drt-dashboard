@@ -1,5 +1,6 @@
 import React, { ReactElement } from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { setupServer } from 'msw/node';
 import { rest } from 'msw';
 import { Provider } from 'react-redux';
@@ -58,7 +59,7 @@ describe.skip('Dashboard routing', () => {
 });
 
 describe('Dashboard route handling', () => {
-    function createRoutingServer() {
+    function createRoutingServer(configReady?: Promise<void>) {
 
         const configResponse = {
             portsByRegion: [
@@ -81,7 +82,10 @@ describe('Dashboard route handling', () => {
 
         return setupServer(
             rest.get(ApiClient.userEndPoint, (_req, res, ctx) => res(ctx.status(200), ctx.json(userResponse))),
-            rest.get(ApiClient.configEndPoint, (_req, res, ctx) => res(ctx.status(200), ctx.json(configResponse))),
+            rest.get(ApiClient.configEndPoint, async (_req, res, ctx) => {
+                await configReady;
+                return res(ctx.status(200), ctx.json(configResponse));
+            }),
             rest.get(ApiClient.userTrackingEndPoint, (_req, res, ctx) => res(ctx.status(200), ctx.json({ ok: true }))),
             rest.get(`${ApiClient.getDropInSessionEndpoint}/:id`, (_req, res, ctx) => res(ctx.status(404))),
             rest.get(`${ApiClient.dropInSessionRegistrationsEndpoint}/:id`, (_req, res, ctx) => res(ctx.status(404)))
@@ -127,6 +131,70 @@ describe('Dashboard route handling', () => {
             await waitFor(() => {
                 expect(window.location.pathname).toBe('/national-pressure');
             });
+        } finally {
+            server.close();
+        }
+    });
+
+    it('can skip to main content before the dashboard configuration has loaded', async () => {
+        let loadConfig!: () => void;
+        const configReady = new Promise<void>(resolve => { loadConfig = resolve; });
+        const server = createRoutingServer(configReady);
+        server.listen();
+        const user = userEvent.setup();
+
+        try {
+            renderWithRouter(<App/>, {route: '/national-pressure'});
+
+            const skipLink = screen.getByRole('link', {name: 'Skip to main content'});
+            const main = screen.getByRole('main');
+            expect(screen.queryByRole('banner')).not.toBeInTheDocument();
+
+            await user.tab();
+            expect(skipLink).toHaveFocus();
+            await user.keyboard('{Enter}');
+            expect(main).toHaveFocus();
+
+            loadConfig();
+            await within(main).findByRole('heading', {name: 'National Dashboard', level: 1});
+            expect(main).toHaveFocus();
+            await user.tab();
+            expect(document.activeElement?.closest('main')).toBe(main);
+        } finally {
+            loadConfig();
+            server.close();
+        }
+    });
+
+    it.each([
+        ['/national-pressure', 'National Dashboard'],
+        ['/national-pressure/central', 'central Region'],
+        ['/download', 'Download Manager'],
+        ['/afsd', 'Page not found'],
+    ])('skips repeated navigation to the main landmark on %s', async (route, heading) => {
+        const server = createRoutingServer();
+        server.listen();
+        const user = userEvent.setup();
+
+        try {
+            renderWithRouter(<App/>, { route });
+
+            const header = await screen.findByRole('banner');
+            const skipLink = screen.getByRole('link', {name: 'Skip to main content'});
+            const main = screen.getByRole('main');
+            jest.spyOn(header, 'getBoundingClientRect').mockReturnValue({...header.getBoundingClientRect(), height: 150});
+            expect(skipLink).toHaveAttribute('href', `#${main.id}`);
+            expect(within(main).getAllByRole('heading')[0]).toBe(
+                within(main).getByRole('heading', {level: 1, name: heading})
+            );
+
+            await user.tab();
+            expect(skipLink).toHaveFocus();
+            await user.keyboard('{Enter}');
+            expect(main).toHaveFocus();
+            expect(main.style.scrollMarginTop).toBe('150px');
+            await user.tab();
+            expect(document.activeElement?.closest('main')).toBe(main);
         } finally {
             server.close();
         }
